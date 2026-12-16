@@ -1,11 +1,27 @@
 # OP–XY audio-reactive visualizer
 
-The integrated Open-XY build includes a visualizer driven by the OP–XY's audio and track activity. Its two preset families are **MilkDrop** and **GeoSeq / Dots**.
+A visualizer driven by the OP–XY's audio and track activity. Its two preset families are **MilkDrop** and **GeoSeq / Dots**.
 
 - **MilkDrop** draws waveform and spectrum-driven scenes from the master or selected track.
 - **Reflection, Gather, and Shear** draw reactive dot patterns.
 - **GeoSeq Noise, Mesh, Orbit, and Fracture** draw track-driven geometry.
 - **GeoSeq Matrix** provides matrix-specific controls. **GeoSeq Intersections** draws interacting track geometry. **Pitch and EQ** uses pitch and spectral input.
+
+## Build the standalone package
+
+You need Git, Python 3.11 or newer, and your own stock OP–XY OS **1.2.1** `os.ldr`. Clone this package and the pinned Open-XY **0.0.8** SDK into sibling directories. Store your stock image and build output outside the checkouts.
+
+```sh
+git clone https://github.com/pluto777111/opxy-visualizer.git
+git clone https://github.com/etcetc000/open-xy.git
+cd open-xy
+git switch --detach 234a769bc985f2af1344799e4b6874141d20b373
+git apply ../opxy-visualizer/patch/open-xy-0.0.8-visualizer.patch
+python3 sdk.py toolchain fetch
+python3 sdk.py build --extension ../opxy-visualizer/extension --stock-os /path/to/stock/os.ldr --profiling off --out /path/to/new-build
+```
+
+Use the Open-XY guide to install the entire generated `candidate/` folder and keep a copy of the stock image for recovery. The native build reproduced the firmware byte for byte from a fresh source compilation on Apple silicon. Device testing of this standalone package and Windows validation are pending. [Open-XY build and installation guide](https://github.com/etcetc000/open-xy/blob/234a769bc985f2af1344799e4b6874141d20b373/docs/build.md)
 
 ## Animated preset examples
 
@@ -51,9 +67,9 @@ These 26 GIFs were rendered on the Mac from the visualizer code in the December 
 
 MilkDrop preset titles credit their original authors. [projectM preset collection](https://github.com/projectM-visualizer/presets-cream-of-the-crop)
 
-## Controls in the integrated build
+## Standalone controls
 
-On an instrument track's **Envelope** page, open the insert view and use **Shift + M2** to enter the visualizer. Use **Shift + M2** again to close it. The mapping below depends on the selected preset.
+On an instrument track's **Envelope** page, press **Shift + M2** to enter the visualizer. Press **M2** or **Shift + M2** to close it. The standalone adapter uses track meters and waveforms. The gallery also feeds synthetic played-note data to show the integrated renderer's note-driven animations. The controls depend on the selected preset.
 
 | Control | Behavior |
 | --- | --- |
@@ -69,6 +85,6 @@ On an instrument track's **Envelope** page, open the insert view and use **Shift
 
 Preset advance offers Off, 10 s, 20 s, 30 s, 60 s, and On Beat. The standard MilkDrop source selector switches between Master and Track. Dots can respond to all tracks.
 
-## Build status
+The source package covers the audio-reactive display. Its hook sites overlap with Track Inserts. Combining those packages requires merging the SDK adapters.
 
-The December 15, 2026 integrated source targets Open-XY **0.0.8** and OP–XY OS **1.2.1**. This repository currently documents the sound-reactive display. The standalone build is pending.
+The SDK patch includes Open-XY code under the [Open-XY MIT license](LICENSE-OPEN-XY).

@@ -1,0 +1,11 @@
+{
+  "id": "opxy_visualizer",
+  "name": "OP\u2013XY Visualizer",
+  "description": "26 audio-reactive display presets on the instrument Envelope page.",
+  "claims": [],
+  "actions": [],
+  "capabilities": [
+    "opxy_visualizer",
+    "output_slack"
+  ]
+}
