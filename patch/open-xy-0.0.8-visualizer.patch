@@ -1,5 +1,5 @@
 diff --git a/builder/core.mjs b/builder/core.mjs
-index 1d3b263..4685a5e 100644
+index 1d3b263..8822068 100644
 --- a/builder/core.mjs
 +++ b/builder/core.mjs
 @@ -11,7 +11,7 @@ export const selectArtwork = Graphics.selectArtwork;
@@ -7,7 +7,7 @@ index 1d3b263..4685a5e 100644
  // (write_builder inlines this same file's content for the offline export).
  import DEFAULT_PRESET_TEMPLATE from '../tooling/default_preset.json' with { type: 'json' };
 -export const PROFILE_SHA256 = '012ed74bedd6291aaa394bc73ecd768ab05fafc92263b2aea4a4358b21c5eb73';
-+export const PROFILE_SHA256 = 'cb443e3e37897e36cc8750a9cdf29d2ea399e6e7e009588793684cad7030a971';
++export const PROFILE_SHA256 = 'a3e9aade8cbd53b2c72c27c0fa55e2cce07237ab9d31e804f18ce9e5aba94f98';
  export function requireThat(ok, message) { if (!ok) throw new Error(message); }
  const check = requireThat;
  const utf8 = new TextEncoder();
@@ -123,7 +123,7 @@ index 41a2a7b..5780194 100644
    }
  }
 diff --git a/profiles/opxy-1.2.1.json b/profiles/opxy-1.2.1.json
-index 8bced72..eaf4127 100644
+index 8bced72..c9ae5f8 100644
 --- a/profiles/opxy-1.2.1.json
 +++ b/profiles/opxy-1.2.1.json
 @@ -382,10 +382,12 @@
@@ -141,7 +141,7 @@ index 8bced72..eaf4127 100644
      ],
      "rom_float": [
        "romFloat"
-@@ -401,13 +403,22 @@
+@@ -401,13 +403,28 @@
      ],
      "audio_tick": [
        "audioTransport",
@@ -162,10 +162,31 @@ index 8bced72..eaf4127 100644
 +      "master_filter",
 +      "sampleStudio",
 +      "opxy_visualizer"
++    ],
++    "note_message": [
++      "sample",
++      "drum",
++      "drumline_page",
++      "opxy_visualizer"
      ]
    },
    "patches": [
-@@ -2772,6 +2783,7 @@
+@@ -2668,8 +2685,12 @@
+       "length": 4,
+       "before": "00e80700",
+       "symbol": "extensions_sample_slice_receive",
+-      "service": "samples",
+-      "call": false
++      "service": "note_message",
++      "call": false,
++      "symbols": {
++        "samples": "extensions_sample_slice_receive",
++        "opxy_visualizer": "sdk_vis_note_hook"
++      }
+     },
+     {
+       "kind": "hook",
+@@ -2772,6 +2793,7 @@
        "call": true,
        "service": "parameter_receive",
        "symbols": {
@@ -173,7 +194,7 @@ index 8bced72..eaf4127 100644
          "device_identity": "sdk_identity_receive",
          "master_bus": "sdk_master_receive"
        }
-@@ -2884,7 +2896,11 @@
+@@ -2884,7 +2906,11 @@
        "before": "00dea011102c0000",
        "symbol": "sdk_master_process",
        "call": true,
@@ -186,7 +207,7 @@ index 8bced72..eaf4127 100644
      },
      {
        "kind": "hook",
-@@ -5564,6 +5580,61 @@
+@@ -5564,6 +5590,61 @@
        "after": "00da9011fc7a0000",
        "move": "engine_state",
        "service": "fast_memory"
@@ -248,6 +269,23 @@ index 8bced72..eaf4127 100644
      }
    ],
    "compiler": "bfin-elf-gcc 8.0.0 (deanm1278/blackfin-plus-gnu e4408a1) + toolchain/gcc patches",
+diff --git a/sdk/platform/opxy-1.2.1/drum_controls_stock.cpp b/sdk/platform/opxy-1.2.1/drum_controls_stock.cpp
+index 9bd9f61..4d5712b 100644
+--- a/sdk/platform/opxy-1.2.1/drum_controls_stock.cpp
++++ b/sdk/platform/opxy-1.2.1/drum_controls_stock.cpp
+@@ -242,7 +242,11 @@ u32 sdk_sample_slice_send(u32 track, u32 key, u32 packed, u32 manual, u32 fifth)
+ // eligibility; a sequencer note cannot select it. Retain the snapshot across
+ // note-off: stock can still create a pending machine after its note release.
+ // The next matching ordinary manual note-on clears it before stock runs.
+-void sdk_sample_slice_receive(void*, const unsigned char* message) {
++extern "C" void sdk_vis_receive_note(void*, const unsigned char*)
++    __asm__("sdk_vis_receive_note") __attribute__((weak));
++
++void sdk_sample_slice_receive(void* controller, const unsigned char* message) {
++    if (sdk_vis_receive_note) sdk_vis_receive_note(controller, message);
+     if (!message) return;
+     const u32 kind = message[2], size = message[3];
+     const unsigned char* payload = message + 4;
 diff --git a/sdk/platform/opxy-1.2.1/dsp_block.cpp b/sdk/platform/opxy-1.2.1/dsp_block.cpp
 index 7b9b5a3..46eb59b 100644
 --- a/sdk/platform/opxy-1.2.1/dsp_block.cpp
@@ -3349,10 +3387,10 @@ index 0000000..b88dfab
 +}} // namespace milk::reflection
 diff --git a/sdk/platform/opxy-1.2.1/ott_filter/shaper/visualiser_audio.hpp b/sdk/platform/opxy-1.2.1/ott_filter/shaper/visualiser_audio.hpp
 new file mode 100644
-index 0000000..caf94c1
+index 0000000..d81ca8e
 --- /dev/null
 +++ b/sdk/platform/opxy-1.2.1/ott_filter/shaper/visualiser_audio.hpp
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,156 @@
 +#pragma once
 +
 +#include <opxy/audio.hpp>
@@ -3404,6 +3442,11 @@ index 0000000..caf94c1
 +        if (!source_ || track >= track_count || pitch >= 128 || velocity >= 128) return;
 +        const u32 serial = (notes_[track] + 0x10000u) & 0xffff0000u;
 +        notes_[track] = serial | (velocity << 8) | pitch;
++    }
++
++    void receive_note(const unsigned char* message) {
++        if (message && message[2] == 0x98 && message[3] >= 8)
++            note(message[4], message[5], message[6]);
 +    }
 +
 +    // One block of a track's interleaved stereo; a silent track (live false)
@@ -4994,10 +5037,11 @@ index 043c4de..7c412f5 100644
  }}}
 diff --git a/sdk/platform/opxy-1.2.1/visualizer_hooks.s b/sdk/platform/opxy-1.2.1/visualizer_hooks.s
 new file mode 100644
-index 0000000..3e7a356
+index 0000000..29348c7
 --- /dev/null
 +++ b/sdk/platform/opxy-1.2.1/visualizer_hooks.s
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,58 @@
++.include "sdk/platform/opxy-1.2.1/hook.inc"
 +.section .text
 +.align 2
 +
@@ -5042,9 +5086,22 @@ index 0000000..3e7a356
 +    [--SP] = (R7:5, P5:3);
 +    P5 = R0;
 +    resume sdk_ott_stock_draw, 0x8d51, 0xfe24
++
++/* Preserve the stock receiver contract and replay its displaced LINK. */
++.extern sdk_vis_receive_note
++.extern stock_sample_slice_receive_tail
++.global sdk_vis_note_hook
++.type sdk_vis_note_hook, STT_FUNC
++sdk_vis_note_hook:
++    HOOK_SAVE
++    CALL sdk_vis_receive_note;
++    HOOK_RESTORE
++    LINK 28;
++    JUMP.L stock_sample_slice_receive_tail;
++.size sdk_vis_note_hook, .-sdk_vis_note_hook
 diff --git a/sdk/platform/opxy-1.2.1/visualizer_standalone.cpp b/sdk/platform/opxy-1.2.1/visualizer_standalone.cpp
 new file mode 100644
-index 0000000..a261e31
+index 0000000..53c6f36
 --- /dev/null
 +++ b/sdk/platform/opxy-1.2.1/visualizer_standalone.cpp
 @@ -0,0 +1,468 @@
@@ -5070,7 +5127,7 @@ index 0000000..a261e31
 +void sdk_visualizer_master(void*, i32*, i32*) __asm__("sdk_visualizer_master");
 +void sdk_visualizer_receive(u32, u32, i32) __asm__("sdk_visualizer_receive");
 +void sdk_vis_output(u32) __asm__("sdk_vis_output");
-+void sdk_vis_note(u32, u32, u32) __asm__("sdk_vis_note");
++void sdk_vis_receive_note(void*, const unsigned char*) __asm__("sdk_vis_receive_note");
 +const opxy::platform::telemetry::Owner* sdk_ott_vis_owner(u32) __asm__("sdk_ott_vis_owner");
 +extern const volatile u32 stock_mix_buses[] __asm__("stock_mix_buses");
 +}
@@ -5506,8 +5563,8 @@ index 0000000..a261e31
 +    vis_capture.eq(static_cast<const i32*>(context));
 +}
 +
-+void sdk_vis_note(u32 track, u32 pitch, u32 velocity) {
-+    vis_capture.note(track,pitch,velocity);
++void sdk_vis_receive_note(void*, const unsigned char* message) {
++    vis_capture.receive_note(message);
 +}
 +
 +void sdk_vis_output(u32 tx) {
@@ -5515,6 +5572,39 @@ index 0000000..a261e31
 +    const auto* out = reinterpret_cast<const i32*>(tx);
 +    const u32 tape = stock_mix_buses[0x1f8/sizeof(u32)];
 +    vis_capture.output(out,out+2*opxy::block_frames,tape,vis_sink);
++}
+diff --git a/tests/fixtures/visualizer_notes.cpp b/tests/fixtures/visualizer_notes.cpp
+new file mode 100644
+index 0000000..a46fdb5
+--- /dev/null
++++ b/tests/fixtures/visualizer_notes.cpp
+@@ -0,0 +1,27 @@
++#include <ott_filter/shaper/visualiser_audio.hpp>
++#include <cassert>
++
++struct Sink {
++    opxy::u32 notes[vis::track_count]{};
++    void begin() {}
++    void word(opxy::u32 index, opxy::u32 data) {
++        if (index >= vis::note_words && index < vis::words) notes[index - vis::note_words] = data;
++    }
++    void end() {}
++};
++
++int main() {
++    vis::Capture capture{};
++    Sink sink;
++    opxy::i32 silence[opxy::block_frames]{};
++    capture.select(vis::source_meter);
++    unsigned char packet[12] = {0, 0, 0x98, 8, 2, 57, 96};
++    capture.receive_note(packet);
++    packet[3] = 7;
++    packet[5] = 88;
++    capture.receive_note(packet);
++    capture.receive_note(nullptr);
++    for (unsigned block = 0; block < 16; ++block) capture.output(silence, silence, 0, sink);
++    assert(sink.notes[2] == (1u << 16 | 96u << 8 | 57u));
++    assert(sink.notes[1] == 0);
 +}
 diff --git a/tooling/native.py b/tooling/native.py
 index b690089..55278b7 100644

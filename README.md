@@ -69,7 +69,7 @@ MilkDrop preset titles credit their original authors. [projectM preset collectio
 
 ## Standalone controls
 
-On an instrument track's **Envelope** page, press **Shift + M2** to enter the visualizer. Press **M2** or **Shift + M2** to close it. The standalone adapter uses track meters and waveforms. The gallery also feeds synthetic played-note data to show the integrated renderer's note-driven animations. The controls depend on the selected preset.
+On an instrument track's **Envelope** page, press **Shift + M2** to enter the visualizer. Press **M2** or **Shift + M2** to close it. The standalone adapter reads track meters, waveforms, and the same played-note messages as the integrated visualizer. The gallery uses synthetic signals and notes. The controls depend on the selected preset.
 
 | Control | Behavior |
 | --- | --- |
@@ -85,6 +85,6 @@ On an instrument track's **Envelope** page, press **Shift + M2** to enter the vi
 
 Preset advance offers Off, 10 s, 20 s, 30 s, 60 s, and On Beat. The standard MilkDrop source selector switches between Master and Track. Dots can respond to all tracks.
 
-The source package covers the audio-reactive display. Its hook sites overlap with Track Inserts. Combining those packages requires merging the SDK adapters.
+The visualizer ships its own note receiver hook. The SDK host fixture `tests/fixtures/visualizer_notes.cpp` checks that played-note messages reach the telemetry used by the presets. Its hook sites overlap with Track Inserts. Combining those packages requires merging the SDK adapters.
 
 The SDK patch includes Open-XY code under the [Open-XY MIT license](LICENSE-OPEN-XY).
